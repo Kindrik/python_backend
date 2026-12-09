@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
@@ -8,10 +8,9 @@ class Todo(BaseModel):
     title: str
     done: bool = False   # optional; defaults to False
 
-# 2. A plain list to store to-dos (temporary, until we add a database)
-todos = []
-
-
+# Store to-dos in a dict: {id: todo}
+todos = {}
+next_id = 1
 
 @app.get("/")
 def home():
@@ -22,8 +21,24 @@ def home():
 def get_todos():
     return todos
 
-# 4. Create a new to-do
 @app.post("/todos")
 def create_todo(todo: Todo):
-    todos.append(todo)
-    return {"message": "To-do added", "todo": todo}
+    global next_id
+    todos[next_id] = todo
+    created = {"id": next_id, "todo": todo}
+    next_id += 1
+    return created
+
+@app.put("/todos/{todo_id}")
+def update_todo(todo_id: int, todo: Todo):
+    if todo_id not in todos:
+        raise HTTPException(status_code=404, detail="To-do not found")
+    todos[todo_id] = todo
+    return {"id": todo_id, "todo": todo}
+
+@app.delete("/todos/{todo_id}")
+def delete_todo(todo_id: int):
+    if todo_id not in todos:
+        raise HTTPException(status_code=404, detail="To-do not found")
+    del todos[todo_id]
+    return {"message": "To-do deleted"}
